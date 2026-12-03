@@ -52,13 +52,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,11 +66,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +82,6 @@ import kotlinx.coroutines.launch
 import org.lunaris.dolby.R
 import org.lunaris.dolby.data.AppInfo
 import org.lunaris.dolby.domain.models.AppProfileUiState
-import org.lunaris.dolby.ui.components.DolbyPageHeading
 import org.lunaris.dolby.ui.components.DolbyTopAppBar
 import org.lunaris.dolby.ui.components.ExpressiveEmptyState
 import org.lunaris.dolby.ui.components.ExpressiveErrorState
@@ -91,6 +90,8 @@ import org.lunaris.dolby.ui.components.ModernConfirmDialog
 import org.lunaris.dolby.ui.components.expressivePress
 import org.lunaris.dolby.ui.components.groupedItemShape
 import org.lunaris.dolby.ui.components.profileIconFor
+import org.lunaris.dolby.ui.theme.dolbyCanvasColor
+import org.lunaris.dolby.ui.theme.dolbyCardColor
 import org.lunaris.dolby.ui.viewmodel.AppProfileViewModel
 import org.lunaris.dolby.utils.HapticFeedbackHelper
 import org.lunaris.dolby.utils.rememberHapticFeedback
@@ -103,26 +104,25 @@ fun AppProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
-    val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8 }
-    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val focusManager = LocalFocusManager.current
     var searchQuery by remember { mutableStateOf("") }
     var assignedOnly by remember { mutableStateOf(false) }
     var showClearAllDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             DolbyTopAppBar(
                 title = stringResource(R.string.app_profiles_title),
-                showTitle = showTitle || uiState !is AppProfileUiState.Success,
-                scrolled = isScrolled,
+                subtitle = stringResource(R.string.app_profiles_subtitle),
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = { navController.navigateUp() },
                         modifier = Modifier.padding(start = 8.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -154,7 +154,7 @@ fun AppProfileScreen(
                         onClick = { viewModel.loadApps() },
                         modifier = Modifier.padding(end = 8.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -166,7 +166,7 @@ fun AppProfileScreen(
                 }
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = dolbyCanvasColor()
     ) { paddingValues ->
         when (val state = uiState) {
             is AppProfileUiState.Loading -> {
@@ -197,69 +197,53 @@ fun AppProfileScreen(
                         .fillMaxSize()
                         .padding(paddingValues)
                         .navigationBarsPadding(),
-                    contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                    contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     item(key = "header") {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            DolbyPageHeading(
-                                title = stringResource(R.string.app_profiles_title),
-                                subtitle = stringResource(R.string.app_profiles_subtitle),
-                            )
-
                             Surface(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
+                                color = dolbyCardColor()
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Search,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    TextField(
-                                        value = searchQuery,
-                                        onValueChange = { searchQuery = it },
-                                        placeholder = {
-                                            Text(
-                                                text = stringResource(R.string.app_profiles_search_placeholder),
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        },
-                                        modifier = Modifier.weight(1f),
-                                        colors = TextFieldDefaults.colors(
-                                            focusedContainerColor = Color.Transparent,
-                                            unfocusedContainerColor = Color.Transparent,
-                                            focusedIndicatorColor = Color.Transparent,
-                                            unfocusedIndicatorColor = Color.Transparent,
-                                            focusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                            unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
-                                            cursorColor = MaterialTheme.colorScheme.primary
-                                        ),
-                                        singleLine = true
-                                    )
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Clear,
-                                                contentDescription = stringResource(R.string.dolby_autoeq_clear),
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
+                                SearchBarDefaults.InputField(
+                                    query = searchQuery,
+                                    onQueryChange = { searchQuery = it },
+                                    onSearch = { focusManager.clearFocus() },
+                                    expanded = false,
+                                    onExpandedChange = {},
+                                    placeholder = {
+                                        Text(
+                                            text = stringResource(R.string.app_profiles_search_placeholder),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Search,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    },
+                                    trailingIcon = {
+                                        if (searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Clear,
+                                                    contentDescription = stringResource(R.string.dolby_autoeq_clear),
+                                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
                                         }
-                                    }
-                                }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
 
                             Row(
@@ -380,11 +364,12 @@ private fun AppProfileItem(
     }
 
     val isAssigned = app.assignedProfile >= 0
+    val defaultCardColor = dolbyCardColor()
     val containerColor by animateColorAsState(
         targetValue = if (isAssigned) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            defaultCardColor
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "app_row_bg"

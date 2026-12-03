@@ -32,15 +32,16 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
@@ -51,7 +52,6 @@ import org.lunaris.dolby.domain.models.DolbyUiState
 import org.lunaris.dolby.ui.components.AppProfileSettingsCard
 import org.lunaris.dolby.ui.components.CreditsDialog
 import org.lunaris.dolby.ui.components.DolbyMainCard
-import org.lunaris.dolby.ui.components.DolbyPageHeading
 import org.lunaris.dolby.ui.components.DolbyTopAppBar
 import org.lunaris.dolby.ui.components.ExpressiveErrorState
 import org.lunaris.dolby.ui.components.ExpressiveLoadingState
@@ -59,6 +59,8 @@ import org.lunaris.dolby.ui.components.ModernConfirmDialog
 import org.lunaris.dolby.ui.components.ModernIeqSelector
 import org.lunaris.dolby.ui.components.ModernProfileSelector
 import org.lunaris.dolby.ui.components.NotificationListenerPermissionCard
+import org.lunaris.dolby.ui.theme.dolbyCanvasColor
+import org.lunaris.dolby.ui.theme.dolbyCardColor
 import org.lunaris.dolby.ui.viewmodel.DolbyViewModel
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -70,24 +72,22 @@ fun ModernDolbySettingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
-    val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8 }
-    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showResetDialog by remember { mutableStateOf(false) }
     var showCreditsDialog by remember { mutableStateOf(false) }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             DolbyTopAppBar(
                 title = stringResource(R.string.dolby_title),
-                showTitle = showTitle || uiState !is DolbyUiState.Success,
-                scrolled = isScrolled,
+                subtitle = stringResource(R.string.dolby_summary),
+                scrollBehavior = scrollBehavior,
                 actions = {
                     FilledTonalIconButton(
                         onClick = { showCreditsDialog = true },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -100,7 +100,7 @@ fun ModernDolbySettingsScreen(
                         onClick = { showResetDialog = true },
                         modifier = Modifier.padding(end = 8.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -112,7 +112,7 @@ fun ModernDolbySettingsScreen(
                 }
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = dolbyCanvasColor(),
         contentColor = MaterialTheme.colorScheme.onSurface
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
@@ -203,20 +203,13 @@ private fun ModernDolbySettingsContent(
         modifier = modifier.fillMaxSize(),
         state = listState,
         contentPadding = PaddingValues(
-            start = 20.dp,
+            start = 16.dp,
             top = 8.dp,
-            end = 20.dp,
+            end = 16.dp,
             bottom = 16.dp + bottomPadding,
         ),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        item {
-            DolbyPageHeading(
-                title = stringResource(R.string.dolby_title),
-                subtitle = stringResource(R.string.dolby_summary),
-            )
-        }
-
         item {
             DolbyMainCard(
                 enabled = state.settings.enabled,

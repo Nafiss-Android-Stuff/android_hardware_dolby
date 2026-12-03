@@ -7,8 +7,8 @@
 
 package org.lunaris.dolby.ui.components
 
+import android.graphics.Matrix
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -53,6 +53,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -69,6 +70,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -81,8 +84,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -97,18 +103,40 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.Morph
+import androidx.graphics.shapes.toPath
 import kotlinx.coroutines.launch
 import org.lunaris.dolby.R
+import org.lunaris.dolby.ui.theme.dolbyCardColor
+import org.lunaris.dolby.ui.theme.dolbyInnerSurfaceColor
 import org.lunaris.dolby.utils.HapticFeedbackHelper
 import org.lunaris.dolby.utils.rememberHapticFeedback
+
+data class MorphPolygonShape(
+    private val morph: Morph,
+    private val progress: Float,
+) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline {
+        val path = morph.toPath(progress = progress.coerceIn(0f, 1f))
+        val matrix = Matrix().apply { setScale(size.width, size.height) }
+        path.transform(matrix)
+        return Outline.Generic(path.asComposePath())
+    }
+}
 
 fun groupedCardShape(
     first: Boolean,
     last: Boolean,
     outerCorner: Dp = 24.dp,
-    innerCorner: Dp = 6.dp
+    innerCorner: Dp = 4.dp
 ): RoundedCornerShape = RoundedCornerShape(
     topStart = if (first) outerCorner else innerCorner,
     topEnd = if (first) outerCorner else innerCorner,
@@ -244,7 +272,7 @@ fun ExpressiveErrorState(
     ) {
         Surface(
             modifier = Modifier.size(68.dp),
-            shape = MaterialShapes.Cookie9Sided.toShape(),
+            shape = MaterialShapes.Gem.toShape(),
             color = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer
         ) {
@@ -301,7 +329,7 @@ fun ExpressiveEmptyState(
     ) {
         Surface(
             modifier = Modifier.size(72.dp),
-            shape = MaterialShapes.Cookie9Sided.toShape(),
+            shape = MaterialShapes.Clover4Leaf.toShape(),
             color = MaterialTheme.colorScheme.secondaryContainer,
             contentColor = MaterialTheme.colorScheme.onSecondaryContainer
         ) {
@@ -385,7 +413,7 @@ fun DolbyMainCard(
         targetValue = if (enabled) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            dolbyCardColor()
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "dolby_power_container",
@@ -448,12 +476,23 @@ fun DolbyMainCard(
         animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
         label = "dolby_logo_rotation"
     )
+    val logoMorph = remember { Morph(MaterialShapes.Square, MaterialShapes.SoftBurst) }
+    val logoMorphProgress by animateFloatAsState(
+        targetValue = if (enabled) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "dolby_logo_morph"
+    )
+    val cardCorner by animateDpAsState(
+        targetValue = if (enabled) 36.dp else 28.dp,
+        animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
+        label = "dolby_card_corner"
+    )
 
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .expressivePress(interactionSource = interactionSource, scaleDown = 0.98f),
-        shape = MaterialTheme.shapes.extraLarge,
+        shape = RoundedCornerShape(cardCorner),
         color = containerColor,
         contentColor = contentColor,
         border = if (!enabled) {
@@ -485,11 +524,7 @@ fun DolbyMainCard(
                 horizontalArrangement = Arrangement.spacedBy(18.dp),
             ) {
                 Surface(
-                    shape = if (enabled) {
-                        MaterialShapes.Cookie9Sided.toShape()
-                    } else {
-                        RoundedCornerShape(24.dp)
-                    },
+                    shape = MorphPolygonShape(logoMorph, logoMorphProgress),
                     color = logoContainerColor,
                     modifier = Modifier
                         .size(72.dp)
@@ -643,7 +678,7 @@ fun ModernSettingsCard(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = dolbyCardColor()
         ),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
@@ -716,11 +751,13 @@ fun ModernSettingSwitch(
     val scope = rememberCoroutineScope()
     val interactionSource = remember { MutableInteractionSource() }
 
+    val disabledContainer = dolbyInnerSurfaceColor().copy(alpha = 0.6f)
+    val uncheckedContainer = dolbyCardColor()
     val containerColor by animateColorAsState(
         targetValue = when {
-            !enabled -> MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.6f)
+            !enabled -> disabledContainer
             checked -> MaterialTheme.colorScheme.secondaryContainer
-            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+            else -> uncheckedContainer
         },
         animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
         label = "switch_row_container"
@@ -865,9 +902,17 @@ fun ModernSettingSwitch(
                 enabled = enabled,
                 onCheckedChange = null,
                 thumbContent = {
-                    Crossfade(
+                    val thumbMotionScheme = MaterialTheme.motionScheme
+                    AnimatedContent(
                         targetState = checked,
-                        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+                        transitionSpec = {
+                            (scaleIn(thumbMotionScheme.fastSpatialSpec()) +
+                                fadeIn(thumbMotionScheme.fastEffectsSpec()))
+                                .togetherWith(
+                                    scaleOut(thumbMotionScheme.fastSpatialSpec()) +
+                                        fadeOut(thumbMotionScheme.fastEffectsSpec())
+                                )
+                        },
                         label = "switch_icon"
                     ) { isChecked ->
                         Icon(
@@ -890,6 +935,8 @@ fun ModernSettingSlider(
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(20.dp),
+    containerColor: Color = dolbyCardColor(),
     valueLabel: (Int) -> String = { it.toString() }
 ) {
     val haptic = rememberHapticFeedback()
@@ -898,8 +945,8 @@ fun ModernSettingSlider(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = shape,
+        color = containerColor
     ) {
         Column(
             modifier = Modifier
@@ -968,7 +1015,9 @@ fun ModernSettingSelector(
     values: Int,
     onValueChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    shape: Shape = RoundedCornerShape(20.dp),
+    containerColor: Color = dolbyCardColor()
 ) {
     val entryList = stringArrayResource(entries)
     val valueList = stringArrayResource(values)
@@ -980,8 +1029,8 @@ fun ModernSettingSelector(
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = shape,
+        color = containerColor
     ) {
         Column(
             modifier = Modifier
@@ -1011,45 +1060,19 @@ fun ModernSettingSelector(
                     modifier = Modifier
                         .fillMaxWidth()
                         .selectableGroup(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
                 ) {
                     options.forEachIndexed { index, (value, label) ->
                         val selected = value == currentValue
-                        val interactionSource = remember { MutableInteractionSource() }
-                        val pressed by interactionSource.collectIsPressedAsState()
-                        val corner by animateDpAsState(
-                            targetValue = when {
-                                pressed -> 10.dp
-                                selected -> 22.dp
-                                else -> 8.dp
-                            },
-                            animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-                            label = "selector_corner"
-                        )
-                        val startCorner = if (index == 0) 22.dp else corner
-                        val endCorner = if (index == options.lastIndex) 22.dp else corner
-                        val itemBg by animateColorAsState(
-                            targetValue = if (selected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHighest
-                            },
-                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                            label = "selector_bg"
-                        )
-                        val itemFg by animateColorAsState(
-                            targetValue = if (selected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-                            label = "selector_fg"
-                        )
+                        val buttonShapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        }
 
-                        Surface(
-                            selected = selected,
-                            onClick = {
+                        ToggleButton(
+                            checked = selected,
+                            onCheckedChange = {
                                 if (!selected) {
                                     scope.launch {
                                         haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK)
@@ -1057,36 +1080,27 @@ fun ModernSettingSelector(
                                     onValueChange(value)
                                 }
                             },
-                            interactionSource = interactionSource,
+                            shapes = buttonShapes,
+                            colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                                containerColor = dolbyInnerSurfaceColor(),
+                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .expressivePress(interactionSource = interactionSource, scaleDown = 0.95f)
                                 .semantics { role = Role.RadioButton },
-                            shape = RoundedCornerShape(
-                                topStart = startCorner,
-                                bottomStart = startCorner,
-                                topEnd = endCorner,
-                                bottomEnd = endCorner
-                            ),
-                            color = itemBg,
-                            contentColor = itemFg
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 11.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = if (selected) {
-                                        MaterialTheme.typography.labelLargeEmphasized
-                                    } else {
-                                        MaterialTheme.typography.labelLarge
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
+                            Text(
+                                text = label,
+                                style = if (selected) {
+                                    MaterialTheme.typography.labelLargeEmphasized
+                                } else {
+                                    MaterialTheme.typography.labelLarge
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -1207,7 +1221,11 @@ fun ModernConfirmDialog(
         icon = {
             Surface(
                 modifier = Modifier.size(60.dp),
-                shape = MaterialShapes.Cookie9Sided.toShape(),
+                shape = if (isDestructive) {
+                    MaterialShapes.Slanted.toShape()
+                } else {
+                    MaterialShapes.SoftBurst.toShape()
+                },
                 color = iconContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {

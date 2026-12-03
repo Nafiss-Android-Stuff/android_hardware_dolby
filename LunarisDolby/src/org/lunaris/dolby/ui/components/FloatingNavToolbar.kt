@@ -9,7 +9,6 @@ package org.lunaris.dolby.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -18,7 +17,6 @@ import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -28,7 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -36,10 +33,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -69,26 +67,20 @@ fun FloatingNavToolbar(
     currentRoute: String,
     onNavigate: (String) -> Unit,
     modifier: Modifier = Modifier,
+    expanded: Boolean = true,
 ) {
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
     val routes = listOf("settings", "equalizer", "advanced")
     val selectedIndex = routes.indexOf(currentRoute).coerceAtLeast(0)
 
-    Surface(
-        modifier = modifier
-            .widthIn(max = 440.dp)
-            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-        shape = RoundedCornerShape(34.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
-        shadowElevation = 6.dp,
-        tonalElevation = 3.dp,
+    HorizontalFloatingToolbar(
+        expanded = expanded,
+        modifier = modifier,
+        colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
     ) {
         Row(
-            modifier = Modifier
-                .padding(6.dp)
-                .selectableGroup(),
+            modifier = Modifier.selectableGroup(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -156,7 +148,7 @@ private fun NavToolbarItem(
     )
     val background by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
             Color.Transparent
         },
@@ -165,9 +157,9 @@ private fun NavToolbarItem(
     )
     val contentColor by animateColorAsState(
         targetValue = if (selected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
+            MaterialTheme.colorScheme.onPrimary
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
+            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
         },
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "navigation_content_color",
@@ -175,7 +167,7 @@ private fun NavToolbarItem(
 
     Row(
         modifier = modifier
-            .sizeIn(minWidth = 54.dp, minHeight = 52.dp)
+            .sizeIn(minWidth = 52.dp, minHeight = 48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -190,7 +182,7 @@ private fun NavToolbarItem(
                 onClick = onClick,
             )
             .semantics { contentDescription = label }
-            .padding(horizontal = if (selected) 18.dp else 15.dp, vertical = 14.dp),
+            .padding(horizontal = if (selected) 18.dp else 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {

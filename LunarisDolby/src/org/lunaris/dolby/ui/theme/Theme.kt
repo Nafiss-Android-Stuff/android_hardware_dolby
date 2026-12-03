@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -19,10 +20,35 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+
+private val LocalIsDarkTheme = compositionLocalOf { false }
+
+@Composable
+fun dolbyCanvasColor(): Color = if (LocalIsDarkTheme.current) {
+    MaterialTheme.colorScheme.surface
+} else {
+    MaterialTheme.colorScheme.surfaceContainer
+}
+
+@Composable
+fun dolbyCardColor(): Color = if (LocalIsDarkTheme.current) {
+    MaterialTheme.colorScheme.surfaceContainer
+} else {
+    MaterialTheme.colorScheme.surfaceContainerLowest
+}
+
+@Composable
+fun dolbyInnerSurfaceColor(): Color = if (LocalIsDarkTheme.current) {
+    MaterialTheme.colorScheme.surfaceContainerHigh
+} else {
+    MaterialTheme.colorScheme.surfaceContainerLow
+}
 
 private val ExpressiveShapes = Shapes(
     extraSmall = RoundedCornerShape(12.dp),
@@ -56,7 +82,6 @@ fun DolbyTheme(
                 owner = owner.baseContext
             }
             (owner as? Activity)?.window?.let { window ->
-                WindowCompat.setDecorFitsSystemWindows(window, false)
                 WindowCompat.getInsetsController(window, view).apply {
                     isAppearanceLightStatusBars = !darkTheme
                     isAppearanceLightNavigationBars = !darkTheme
@@ -72,6 +97,7 @@ fun DolbyTheme(
         typography = rememberDolbyTypography(),
         content = {
             CompositionLocalProvider(
+                LocalIsDarkTheme provides darkTheme,
                 LocalContentColor provides colorScheme.onSurface,
                 content = content
             )

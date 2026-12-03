@@ -13,6 +13,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.*
@@ -22,6 +23,7 @@ import androidx.lifecycle.LifecycleOwner
 import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.ui.screens.DolbyNavHost
 import org.lunaris.dolby.ui.theme.DolbyTheme
+import org.lunaris.dolby.ui.theme.dolbyCanvasColor
 import org.lunaris.dolby.ui.viewmodel.DolbyViewModel
 import org.lunaris.dolby.ui.viewmodel.EqualizerViewModel
 
@@ -99,6 +101,7 @@ class DolbyActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         DolbyConstants.dlog(TAG, "Activity onCreate")
         lifecycle.addObserver(lifecycleObserver)
@@ -107,7 +110,7 @@ class DolbyActivity : ComponentActivity() {
             DolbyTheme {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
-                    color = MaterialTheme.colorScheme.surface,
+                    color = dolbyCanvasColor(),
                     contentColor = MaterialTheme.colorScheme.onSurface
                 ) {
                     DolbyNavHost(

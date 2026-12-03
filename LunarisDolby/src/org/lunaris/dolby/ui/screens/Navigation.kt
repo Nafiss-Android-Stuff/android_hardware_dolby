@@ -50,6 +50,7 @@ import androidx.navigation.compose.rememberNavController
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import org.lunaris.dolby.ui.components.FloatingNavToolbar
+import org.lunaris.dolby.ui.theme.dolbyCanvasColor
 import org.lunaris.dolby.ui.viewmodel.AppProfileViewModel
 import org.lunaris.dolby.ui.viewmodel.DolbyViewModel
 import org.lunaris.dolby.ui.viewmodel.EqualizerViewModel
@@ -91,7 +92,7 @@ fun MainPagerScreen(
         }
     }
 
-    Surface(color = MaterialTheme.colorScheme.surface) {
+    Surface(color = dolbyCanvasColor()) {
         Box(Modifier.fillMaxSize()) {
             HorizontalPager(
                 state = pagerState,

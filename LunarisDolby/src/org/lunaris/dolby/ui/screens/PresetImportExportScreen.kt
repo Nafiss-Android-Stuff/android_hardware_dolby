@@ -9,6 +9,7 @@ package org.lunaris.dolby.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,15 +37,17 @@ import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FolderCopy
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -52,13 +55,15 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SplitButtonDefaults
+import androidx.compose.material3.SplitButtonLayout
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +72,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -79,13 +86,15 @@ import org.lunaris.dolby.data.PresetExportManager
 import org.lunaris.dolby.domain.models.EqualizerPreset
 import org.lunaris.dolby.domain.models.EqualizerUiState
 import org.lunaris.dolby.ui.components.CompactFrequencyResponseCurve
-import org.lunaris.dolby.ui.components.DolbyPageHeading
 import org.lunaris.dolby.ui.components.DolbyTopAppBar
 import org.lunaris.dolby.ui.components.ExpressiveEmptyState
 import org.lunaris.dolby.ui.components.ExpressiveLoadingState
+import org.lunaris.dolby.ui.components.ExpressiveSectionHeader
 import org.lunaris.dolby.ui.components.ModernConfirmDialog
 import org.lunaris.dolby.ui.components.ModernSettingsCard
 import org.lunaris.dolby.ui.components.groupedItemShape
+import org.lunaris.dolby.ui.theme.dolbyCanvasColor
+import org.lunaris.dolby.ui.theme.dolbyCardColor
 import org.lunaris.dolby.ui.viewmodel.EqualizerViewModel
 import org.lunaris.dolby.utils.ToastHelper
 
@@ -100,13 +109,11 @@ fun PresetImportExportScreen(
     val exportManager = remember { PresetExportManager(context) }
     val uiState by viewModel.uiState.collectAsState()
     val listState = rememberLazyListState()
-    val showTitle by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
-    val isScrolled by remember {
-        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 8 }
-    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var selectedPreset by remember { mutableStateOf<EqualizerPreset?>(null) }
     var showBatchExport by remember { mutableStateOf(false) }
+    var showImportMenu by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var presetToDelete by remember { mutableStateOf<EqualizerPreset?>(null) }
     var isLoading by remember { mutableStateOf(false) }
@@ -217,17 +224,18 @@ fun PresetImportExportScreen(
     }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             DolbyTopAppBar(
                 title = stringResource(R.string.import_export_presets),
-                showTitle = showTitle || uiState !is EqualizerUiState.Success,
-                scrolled = isScrolled,
+                subtitle = stringResource(R.string.import_export_subtitle),
+                scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     FilledTonalIconButton(
                         onClick = { navController.navigateUp() },
                         modifier = Modifier.padding(start = 8.dp),
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -256,7 +264,7 @@ fun PresetImportExportScreen(
                 }
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = dolbyCanvasColor()
     ) { paddingValues ->
         Box(
             modifier = Modifier
@@ -270,118 +278,102 @@ fun PresetImportExportScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .navigationBarsPadding(),
-                        contentPadding = PaddingValues(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 28.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                        contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 28.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        item(key = "heading") {
-                            DolbyPageHeading(
-                                title = stringResource(R.string.import_export_presets),
-                                subtitle = stringResource(R.string.import_export_subtitle),
-                            )
-                        }
-
                         item(key = "import_card") {
                             ModernSettingsCard(
                                 title = stringResource(R.string.import_presets),
                                 subtitle = stringResource(R.string.import_presets_description),
                                 icon = Icons.Rounded.FileDownload
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Button(
-                                            onClick = { importLauncher.launch("*/*") },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp),
-                                            shape = CircleShape,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary
-                                            )
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.FolderOpen,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                text = stringResource(R.string.import_single_file),
-                                                style = MaterialTheme.typography.labelLargeEmphasized,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        Button(
-                                            onClick = { batchImportLauncher.launch("*/*") },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .height(48.dp),
-                                            shape = CircleShape,
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary
-                                            )
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.FolderCopy,
-                                                contentDescription = null,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(Modifier.width(6.dp))
-                                            Text(
-                                                text = stringResource(R.string.import_batch),
-                                                style = MaterialTheme.typography.labelLargeEmphasized,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-
-                                    FilledTonalButton(
-                                        onClick = {
-                                            scope.launch {
-                                                isLoading = true
-                                                exportManager.importPresetFromClipboard().fold(
-                                                    onSuccess = { preset ->
-                                                        val error = viewModel.saveImportedPreset(preset)
-                                                        if (error != null) {
-                                                            ToastHelper.showToast(context, error)
-                                                        } else {
-                                                            ToastHelper.showToast(
-                                                                context,
-                                                                "Preset imported from clipboard! (${preset.bandMode.displayName})"
-                                                            )
-                                                            viewModel.loadEqualizer()
-                                                        }
-                                                    },
-                                                    onFailure = { e ->
-                                                        ToastHelper.showToast(
-                                                            context,
-                                                            "Clipboard import failed: ${e.message}"
-                                                        )
-                                                    }
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    SplitButtonLayout(
+                                        leadingButton = {
+                                            SplitButtonDefaults.LeadingButton(
+                                                onClick = { importLauncher.launch("*/*") }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.FolderOpen,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(20.dp)
                                                 )
-                                                isLoading = false
+                                                Spacer(Modifier.width(8.dp))
+                                                Text(
+                                                    text = stringResource(R.string.preset_import_single),
+                                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
                                             }
                                         },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp),
-                                        shape = CircleShape
+                                        trailingButton = {
+                                            val rotation by animateFloatAsState(
+                                                targetValue = if (showImportMenu) 180f else 0f,
+                                                animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                                                label = "import_split_chevron"
+                                            )
+                                            SplitButtonDefaults.TrailingButton(
+                                                checked = showImportMenu,
+                                                onCheckedChange = { showImportMenu = it }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.KeyboardArrowDown,
+                                                    contentDescription = stringResource(R.string.dolby_more_options),
+                                                    modifier = Modifier
+                                                        .size(20.dp)
+                                                        .graphicsLayer { rotationZ = rotation }
+                                                )
+                                            }
+                                        }
+                                    )
+
+                                    DropdownMenu(
+                                        expanded = showImportMenu,
+                                        onDismissRequest = { showImportMenu = false },
+                                        shape = MaterialTheme.shapes.large
                                     ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.ContentPaste,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.preset_import_batch)) },
+                                            leadingIcon = { Icon(Icons.Rounded.FolderCopy, null) },
+                                            onClick = {
+                                                showImportMenu = false
+                                                batchImportLauncher.launch("*/*")
+                                            }
                                         )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            text = stringResource(R.string.import_from_clipboard),
-                                            style = MaterialTheme.typography.labelLargeEmphasized
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.import_from_clipboard)) },
+                                            leadingIcon = { Icon(Icons.Rounded.ContentPaste, null) },
+                                            onClick = {
+                                                showImportMenu = false
+                                                scope.launch {
+                                                    isLoading = true
+                                                    exportManager.importPresetFromClipboard().fold(
+                                                        onSuccess = { preset ->
+                                                            val error = viewModel.saveImportedPreset(preset)
+                                                            if (error != null) {
+                                                                ToastHelper.showToast(context, error)
+                                                            } else {
+                                                                ToastHelper.showToast(
+                                                                    context,
+                                                                    "Preset imported from clipboard! (${preset.bandMode.displayName})"
+                                                                )
+                                                                viewModel.loadEqualizer()
+                                                            }
+                                                        },
+                                                        onFailure = { e ->
+                                                            ToastHelper.showToast(
+                                                                context,
+                                                                "Clipboard import failed: ${e.message}"
+                                                            )
+                                                        }
+                                                    )
+                                                    isLoading = false
+                                                }
+                                            }
                                         )
                                     }
                                 }
@@ -389,46 +381,23 @@ fun PresetImportExportScreen(
                         }
 
                         item(key = "section_header") {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.your_custom_presets),
-                                        style = MaterialTheme.typography.titleLargeEmphasized,
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = MaterialTheme.colorScheme.secondaryContainer
-                                    ) {
-                                        Text(
-                                            text = userPresets.size.toString(),
-                                            style = MaterialTheme.typography.labelMediumEmphasized,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                        )
+                            ExpressiveSectionHeader(
+                                title = "${stringResource(R.string.your_custom_presets)} (${userPresets.size})",
+                                icon = Icons.Rounded.GraphicEq,
+                                trailing = if (userPresets.isNotEmpty()) {
+                                    {
+                                        TextButton(
+                                            onClick = { showBatchExport = true },
+                                            shape = CircleShape
+                                        ) {
+                                            Text(
+                                                text = stringResource(R.string.export_all),
+                                                style = MaterialTheme.typography.labelLargeEmphasized
+                                            )
+                                        }
                                     }
-                                }
-                                if (userPresets.isNotEmpty()) {
-                                    TextButton(
-                                        onClick = { showBatchExport = true },
-                                        shape = CircleShape
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.export_all),
-                                            style = MaterialTheme.typography.labelLargeEmphasized
-                                        )
-                                    }
-                                }
-                            }
+                                } else null
+                            )
                         }
 
                         if (userPresets.isEmpty()) {
@@ -437,7 +406,7 @@ fun PresetImportExportScreen(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = MaterialTheme.shapes.extraLarge,
                                     colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                        containerColor = dolbyCardColor()
                                     ),
                                     elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
                                 ) {
@@ -558,7 +527,7 @@ fun PresetImportExportScreen(
             icon = {
                 Surface(
                     modifier = Modifier.size(60.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
+                    shape = MaterialShapes.SoftBurst.toShape(),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {
@@ -659,7 +628,7 @@ private fun PresetExportCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
+        color = dolbyCardColor()
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

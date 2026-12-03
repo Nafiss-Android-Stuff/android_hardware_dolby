@@ -107,7 +107,7 @@ fun NotificationListenerPermissionCard(
                 ) {
                     Surface(
                         modifier = Modifier.size(44.dp),
-                        shape = MaterialShapes.Cookie9Sided.toShape(),
+                        shape = MaterialShapes.Gem.toShape(),
                         color = MaterialTheme.colorScheme.error
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -162,7 +162,7 @@ fun NotificationListenerPermissionCard(
             icon = {
                 Surface(
                     modifier = Modifier.size(60.dp),
-                    shape = MaterialShapes.Cookie9Sided.toShape(),
+                    shape = MaterialShapes.SoftBurst.toShape(),
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
                     Box(contentAlignment = Alignment.Center) {

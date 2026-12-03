@@ -3,7 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@file:OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
+)
 
 package org.lunaris.dolby.ui.screens
 
@@ -18,9 +21,9 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,6 +35,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -51,8 +55,8 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Clear
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.ImportExport
@@ -71,15 +75,13 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExposedDropdownMenuBox
-import androidx.compose.material3.ExposedDropdownMenuDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -87,21 +89,25 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -111,12 +117,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -127,8 +137,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
 import kotlinx.coroutines.launch
 import org.lunaris.dolby.R
@@ -137,20 +145,26 @@ import org.lunaris.dolby.domain.models.BandMode
 import org.lunaris.dolby.domain.models.EqualizerPreset
 import org.lunaris.dolby.domain.models.EqualizerUiState
 import org.lunaris.dolby.ui.components.CompactFrequencyResponseCurve
-import org.lunaris.dolby.ui.components.DolbyPageHeading
 import org.lunaris.dolby.ui.components.DolbyTopAppBar
 import org.lunaris.dolby.ui.components.ExpressiveEmptyState
 import org.lunaris.dolby.ui.components.ExpressiveErrorState
 import org.lunaris.dolby.ui.components.ExpressiveLoadingState
+import org.lunaris.dolby.ui.components.ExpressiveSectionHeader
+import org.lunaris.dolby.ui.components.ExpressiveStatusPill
 import org.lunaris.dolby.ui.components.InteractiveFrequencyResponseCurve
 import org.lunaris.dolby.ui.components.ModernConfirmDialog
 import org.lunaris.dolby.ui.components.ModernSettingsCard
 import org.lunaris.dolby.ui.components.expressivePress
 import org.lunaris.dolby.ui.components.groupedItemShape
+import org.lunaris.dolby.ui.theme.dolbyCanvasColor
+import org.lunaris.dolby.ui.theme.dolbyCardColor
+import org.lunaris.dolby.ui.theme.dolbyInnerSurfaceColor
 import org.lunaris.dolby.ui.viewmodel.EqualizerViewModel
 import org.lunaris.dolby.utils.HapticFeedbackHelper
 import org.lunaris.dolby.utils.rememberHapticFeedback
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 
 enum class EqualizerViewMode {
     CURVE,
@@ -166,26 +180,26 @@ fun ModernEqualizerScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
-    val showTitle by remember { derivedStateOf { scrollState.value > 72 } }
-    val isScrolled by remember { derivedStateOf { scrollState.value > 8 } }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     var showActions by remember { mutableStateOf(false) }
-    var showAutoEqDialog by remember { mutableStateOf(false) }
+    var showAutoEqSheet by remember { mutableStateOf(false) }
     var showSaveDialog by remember { mutableStateOf(false) }
     var showDeleteDialog by remember { mutableStateOf(false) }
     var showResetDialog by remember { mutableStateOf(false) }
     var viewMode by remember { mutableStateOf(EqualizerViewMode.CURVE) }
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             DolbyTopAppBar(
                 title = stringResource(R.string.dolby_preset),
-                showTitle = showTitle || uiState !is EqualizerUiState.Success,
-                scrolled = isScrolled,
+                subtitle = stringResource(R.string.dolby_equalizer_summary),
+                scrollBehavior = scrollBehavior,
                 actions = {
                     FilledTonalIconButton(
                         onClick = { showSaveDialog = true },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -195,9 +209,9 @@ fun ModernEqualizerScreen(
                         )
                     }
                     FilledTonalIconButton(
-                        onClick = { showAutoEqDialog = true },
+                        onClick = { showAutoEqSheet = true },
                         colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            containerColor = dolbyCardColor(),
                             contentColor = MaterialTheme.colorScheme.onSurface
                         )
                     ) {
@@ -210,7 +224,7 @@ fun ModernEqualizerScreen(
                         FilledTonalIconButton(
                             onClick = { showActions = true },
                             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                containerColor = dolbyCardColor(),
                                 contentColor = MaterialTheme.colorScheme.onSurface
                             )
                         ) {
@@ -266,7 +280,7 @@ fun ModernEqualizerScreen(
                 },
             )
         },
-        containerColor = MaterialTheme.colorScheme.surface
+        containerColor = dolbyCanvasColor()
     ) { paddingValues ->
         Box(modifier = Modifier.fillMaxSize()) {
             when (val state = uiState) {
@@ -350,10 +364,10 @@ fun ModernEqualizerScreen(
         )
     }
 
-    if (showAutoEqDialog) {
-        AutoEqSelectionDialog(
+    if (showAutoEqSheet) {
+        AutoEqBottomSheet(
             viewModel = viewModel,
-            onDismiss = { showAutoEqDialog = false }
+            onDismiss = { showAutoEqSheet = false }
         )
     }
 }
@@ -378,26 +392,19 @@ private fun ModernEqualizerContent(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(start = 20.dp, top = 8.dp, end = 20.dp, bottom = 16.dp + bottomPadding),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+            .padding(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 16.dp + bottomPadding),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        DolbyPageHeading(
-            title = stringResource(R.string.dolby_preset),
-            subtitle = stringResource(R.string.dolby_equalizer_summary),
-            badgeText = "${state.currentPreset.name} · ${state.bandMode.displayName}",
-            badgeIcon = Icons.Rounded.GraphicEq,
+        ExpressiveStatusPill(
+            text = "${state.currentPreset.name} · ${state.bandMode.displayName}",
+            icon = Icons.Rounded.GraphicEq,
         )
 
-        ModernSettingsCard(
-            title = stringResource(R.string.dolby_geq_preset),
-            icon = Icons.Rounded.LibraryMusic,
-        ) {
-            ModernPresetSelector(
-                presets = state.presets,
-                currentPreset = state.currentPreset,
-                onPresetSelected = { viewModel.setPreset(it) }
-            )
-        }
+        ModernPresetSelector(
+            presets = state.presets,
+            currentPreset = state.currentPreset,
+            onPresetSelected = { viewModel.setPreset(it) }
+        )
 
         AnimatedVisibility(
             visible = !isBandModeCompatible && !isFlatPreset,
@@ -538,92 +545,76 @@ private fun EqualizerViewModeSwitcher(
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
 
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerLow
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(5.dp)
-                .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            ViewModePill(
-                title = stringResource(R.string.dolby_eq_view_curve),
-                icon = Icons.Rounded.ShowChart,
-                isSelected = viewMode == EqualizerViewMode.CURVE,
-                onClick = {
-                    if (viewMode != EqualizerViewMode.CURVE) {
-                        scope.launch { haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK) }
-                        onViewModeChange(EqualizerViewMode.CURVE)
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            )
-            ViewModePill(
-                title = stringResource(R.string.dolby_eq_view_sliders),
-                icon = Icons.Rounded.Tune,
-                isSelected = viewMode == EqualizerViewMode.SLIDERS,
-                onClick = {
-                    if (viewMode != EqualizerViewMode.SLIDERS) {
-                        scope.launch { haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK) }
-                        onViewModeChange(EqualizerViewMode.SLIDERS)
-                    }
-                },
-                modifier = Modifier.weight(1f)
-            )
-        }
-    }
-}
-
-@Composable
-private fun ViewModePill(
-    title: String,
-    icon: ImageVector,
-    isSelected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val bgColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "view_pill_bg"
-    )
-    val fgColor by animateColorAsState(
-        targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "view_pill_fg"
-    )
-
-    Surface(
-        selected = isSelected,
-        onClick = onClick,
-        interactionSource = interactionSource,
+    Row(
         modifier = modifier
-            .height(48.dp)
-            .expressivePress(interactionSource, scaleDown = 0.96f)
-            .semantics { role = Role.Tab },
-        shape = CircleShape,
-        color = bgColor,
-        contentColor = fgColor
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
     ) {
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
+        val isCurve = viewMode == EqualizerViewMode.CURVE
+        ToggleButton(
+            checked = isCurve,
+            onCheckedChange = {
+                if (!isCurve) {
+                    scope.launch { haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK) }
+                    onViewModeChange(EqualizerViewMode.CURVE)
+                }
+            },
+            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+            colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                containerColor = dolbyCardColor(),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .semantics { role = Role.Tab }
         ) {
             Icon(
-                imageVector = icon,
+                imageVector = Icons.Rounded.ShowChart,
                 contentDescription = null,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
-                text = title,
-                style = if (isSelected) MaterialTheme.typography.titleSmallEmphasized
+                text = stringResource(R.string.dolby_eq_view_curve),
+                style = if (isCurve) MaterialTheme.typography.titleSmallEmphasized
+                else MaterialTheme.typography.titleSmall
+            )
+        }
+
+        val isSliders = viewMode == EqualizerViewMode.SLIDERS
+        ToggleButton(
+            checked = isSliders,
+            onCheckedChange = {
+                if (!isSliders) {
+                    scope.launch { haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK) }
+                    onViewModeChange(EqualizerViewMode.SLIDERS)
+                }
+            },
+            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
+            colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                containerColor = dolbyCardColor(),
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                checkedContainerColor = MaterialTheme.colorScheme.primary,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+            ),
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .semantics { role = Role.Tab }
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Tune,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.dolby_eq_view_sliders),
+                style = if (isSliders) MaterialTheme.typography.titleSmallEmphasized
                 else MaterialTheme.typography.titleSmall
             )
         }
@@ -643,7 +634,7 @@ private fun CurveViewContent(
             .height(360.dp),
         shape = MaterialTheme.shapes.extraLarge,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = dolbyCardColor()
         )
     ) {
         Column(
@@ -733,7 +724,7 @@ private fun SlidersViewContent(
                 .height(172.dp),
             shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                containerColor = dolbyCardColor()
             )
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -775,7 +766,7 @@ private fun SlidersViewContent(
                 .height(376.dp),
             shape = MaterialTheme.shapes.extraLarge,
             colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                containerColor = dolbyCardColor()
             )
         ) {
             Column(
@@ -1001,22 +992,22 @@ private fun BandTunerCard(
                     valueRange = -15f..15f,
                     steps = 299,
                     modifier = Modifier.fillMaxWidth(),
+                    track = { sliderState ->
+                        EqCenterZeroTrack(
+                            sliderState = sliderState,
+                            enabled = enabled
+                        )
+                    },
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        activeTickColor = MaterialTheme.colorScheme.onPrimary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        inactiveTickColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         disabledThumbColor = MaterialTheme.colorScheme.outline,
-                        disabledActiveTrackColor = MaterialTheme.colorScheme.outline,
-                        disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
                     )
                 )
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
             ) {
                 BandAdjustButton(
                     label = stringResource(R.string.band_tuner_decrement),
@@ -1169,6 +1160,57 @@ private fun getFrequencyRange(bandGains: List<BandGain>): String {
         formatFrequency(bandGains.maxOf { it.frequency })
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EqCenterZeroTrack(
+    sliderState: SliderState,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val boostColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+    val cutColor = if (enabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outline
+    val inactiveColor = MaterialTheme.colorScheme.surfaceContainerHighest
+    val zeroMarkerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(14.dp)
+    ) {
+        val range = (sliderState.valueRange.endInclusive - sliderState.valueRange.start).coerceAtLeast(1f)
+        val valueFraction = ((sliderState.value - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
+        val zeroFraction = ((0f - sliderState.valueRange.start) / range).coerceIn(0f, 1f)
+        val trackHeight = size.height
+        val corner = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+
+        drawRoundRect(
+            color = inactiveColor,
+            topLeft = Offset.Zero,
+            size = Size(size.width, trackHeight),
+            cornerRadius = corner
+        )
+
+        val startX = min(zeroFraction, valueFraction) * size.width
+        val endX = max(zeroFraction, valueFraction) * size.width
+        val activeWidth = (endX - startX).coerceAtLeast(0f)
+        if (activeWidth > 1f) {
+            drawRoundRect(
+                color = if (sliderState.value >= 0f) boostColor else cutColor,
+                topLeft = Offset(startX, 0f),
+                size = Size(activeWidth, trackHeight),
+                cornerRadius = corner
+            )
+        }
+
+        val centerX = zeroFraction * size.width
+        drawCircle(
+            color = zeroMarkerColor,
+            radius = 2.5.dp.toPx(),
+            center = Offset(centerX, trackHeight / 2f)
+        )
+    }
+}
+
 @Composable
 private fun BandModeSelector(
     currentMode: BandMode,
@@ -1189,131 +1231,82 @@ private fun BandModeSelector(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
+            horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)
         ) {
             modes.forEachIndexed { index, mode ->
-                BandModeTile(
-                    mode = mode,
-                    isSelected = currentMode == mode,
-                    isStart = index == 0,
-                    isEnd = index == modes.lastIndex,
-                    onClick = {
-                        if (currentMode != mode) {
+                val isSelected = currentMode == mode
+                val shapes = when (index) {
+                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                    modes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                }
+
+                ToggleButton(
+                    checked = isSelected,
+                    onCheckedChange = {
+                        if (!isSelected) {
                             scope.launch {
                                 haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK)
                             }
                             onModeChange(mode)
                         }
                     },
-                    modifier = Modifier.weight(1f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BandModeTile(
-    mode: BandMode,
-    isSelected: Boolean,
-    isStart: Boolean,
-    isEnd: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val innerCorner by animateDpAsState(
-        targetValue = when {
-            pressed -> 10.dp
-            isSelected -> 24.dp
-            else -> 10.dp
-        },
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "band_mode_corner"
-    )
-    val startCorner = if (isStart || isSelected) 24.dp else innerCorner
-    val endCorner = if (isEnd || isSelected) 24.dp else innerCorner
-    val bgColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "band_mode_bg"
-    )
-    val fgColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.onPrimaryContainer
-        } else {
-            MaterialTheme.colorScheme.onSurface
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "band_mode_fg"
-    )
-
-    Surface(
-        selected = isSelected,
-        onClick = onClick,
-        interactionSource = interactionSource,
-        modifier = modifier
-            .height(78.dp)
-            .expressivePress(interactionSource, scaleDown = 0.95f)
-            .semantics { role = Role.RadioButton },
-        color = bgColor,
-        contentColor = fgColor,
-        shape = RoundedCornerShape(
-            topStart = startCorner,
-            bottomStart = startCorner,
-            topEnd = endCorner,
-            bottomEnd = endCorner
-        )
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Surface(
-                modifier = Modifier.size(32.dp),
-                shape = CircleShape,
-                color = if (isSelected) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                }
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = mode.value,
-                        style = MaterialTheme.typography.labelLargeEmphasized,
-                        color = if (isSelected) {
-                            MaterialTheme.colorScheme.onPrimary
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                    shapes = shapes,
+                    colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                        containerColor = dolbyInnerSurfaceColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(74.dp)
+                        .semantics { role = Role.RadioButton },
+                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp)
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(30.dp),
+                            shape = CircleShape,
+                            color = if (isSelected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerHighest
+                            }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = mode.value,
+                                    style = MaterialTheme.typography.labelLargeEmphasized,
+                                    color = if (isSelected) {
+                                        MaterialTheme.colorScheme.onPrimary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
                         }
-                    )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = mode.displayName,
+                            style = if (isSelected) {
+                                MaterialTheme.typography.labelSmallEmphasized
+                            } else {
+                                MaterialTheme.typography.labelSmall
+                            },
+                            textAlign = TextAlign.Center,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = mode.displayName,
-                style = if (isSelected) {
-                    MaterialTheme.typography.labelSmallEmphasized
-                } else {
-                    MaterialTheme.typography.labelSmall
-                },
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ModernPresetSelector(
     presets: List<EqualizerPreset>,
@@ -1324,134 +1317,126 @@ fun ModernPresetSelector(
     var expanded by remember { mutableStateOf(false) }
     val haptic = rememberHapticFeedback()
     val scope = rememberCoroutineScope()
+    val rowState = rememberLazyListState()
+
+    val selectedIdx = remember(presets, currentPreset.name) {
+        presets.indexOfFirst { it.name == currentPreset.name }
+    }
+    LaunchedEffect(selectedIdx) {
+        if (selectedIdx >= 0) {
+            rowState.animateScrollToItem(selectedIdx)
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = {
-                scope.launch {
-                    haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.TICK)
-                }
-                expanded = it
-            }
-        ) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .menuAnchor(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        if (currentPreset.isUserDefined) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(28.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Person,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(16.dp),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-                        Text(
-                            text = currentPreset.name,
-                            style = MaterialTheme.typography.titleMediumEmphasized,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
-                }
-            }
-
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-                shape = MaterialTheme.shapes.large
-            ) {
-                presets.forEach { preset ->
-                    val isCurrent = preset.name == currentPreset.name
-                    DropdownMenuItem(
-                        text = {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(
-                                        text = preset.name,
-                                        style = if (isCurrent) {
-                                            MaterialTheme.typography.bodyLargeEmphasized
-                                        } else {
-                                            MaterialTheme.typography.bodyLarge
-                                        },
-                                        color = if (isCurrent) {
-                                            MaterialTheme.colorScheme.primary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (preset.isUserDefined) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Person,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(16.dp),
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                }
-                                if (isCurrent) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Check,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        },
+        ExpressiveSectionHeader(
+            title = stringResource(R.string.dolby_geq_preset),
+            icon = Icons.Rounded.LibraryMusic,
+            trailing = {
+                Box {
+                    Surface(
                         onClick = {
                             scope.launch {
-                                haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK)
+                                haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.TICK)
                             }
-                            onPresetSelected(preset)
-                            expanded = false
+                            expanded = true
+                        },
+                        shape = CircleShape,
+                        color = dolbyCardColor(),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = currentPreset.name,
+                                style = MaterialTheme.typography.labelMediumEmphasized,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Icon(
+                                imageVector = Icons.Rounded.ExpandMore,
+                                contentDescription = stringResource(R.string.dolby_geq_preset),
+                                modifier = Modifier.size(16.dp)
+                            )
                         }
-                    )
+                    }
+
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false },
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        presets.forEach { preset ->
+                            val isCurrent = preset.name == currentPreset.name
+                            DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Text(
+                                                text = preset.name,
+                                                style = if (isCurrent) {
+                                                    MaterialTheme.typography.bodyLargeEmphasized
+                                                } else {
+                                                    MaterialTheme.typography.bodyLarge
+                                                },
+                                                color = if (isCurrent) {
+                                                    MaterialTheme.colorScheme.primary
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurface
+                                                },
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            if (preset.isUserDefined) {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Person,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                        if (isCurrent) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Check,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    scope.launch {
+                                        haptic.performHaptic(HapticFeedbackHelper.HapticIntensity.CLICK)
+                                    }
+                                    onPresetSelected(preset)
+                                    expanded = false
+                                }
+                            )
+                        }
+                    }
                 }
             }
-        }
+        )
 
         if (presets.isNotEmpty()) {
             LazyRow(
+                state = rowState,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -1462,7 +1447,7 @@ fun ModernPresetSelector(
                         targetValue = if (selected) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
+                            dolbyCardColor()
                         },
                         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "preset_chip_bg"
@@ -1475,6 +1460,11 @@ fun ModernPresetSelector(
                         },
                         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "preset_chip_fg"
+                    )
+                    val chipCorner by animateDpAsState(
+                        targetValue = if (selected) 24.dp else 14.dp,
+                        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+                        label = "preset_chip_corner"
                     )
 
                     Surface(
@@ -1489,12 +1479,12 @@ fun ModernPresetSelector(
                         },
                         interactionSource = chipInteraction,
                         modifier = Modifier.expressivePress(chipInteraction, scaleDown = 0.94f),
-                        shape = CircleShape,
+                        shape = RoundedCornerShape(chipCorner),
                         color = chipBg,
                         contentColor = chipFg
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
@@ -1604,16 +1594,16 @@ fun ModernEqualizerBand(
                 }
                 .weight(1f)
                 .width(48.dp),
+            track = { sliderState ->
+                EqCenterZeroTrack(
+                    sliderState = sliderState,
+                    enabled = enabled
+                )
+            },
             colors = SliderDefaults.colors(
                 thumbColor = if (enabled) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.outline,
-                activeTrackColor = if (enabled) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.outline,
-                inactiveTrackColor = if (enabled) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceContainerHighest,
                 disabledThumbColor = MaterialTheme.colorScheme.outline,
-                disabledActiveTrackColor = MaterialTheme.colorScheme.outline,
-                disabledInactiveTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest
             )
         )
         Text(
@@ -1639,7 +1629,7 @@ private fun SavePresetDialog(
         icon = {
             Surface(
                 modifier = Modifier.size(60.dp),
-                shape = MaterialShapes.Cookie9Sided.toShape(),
+                shape = MaterialShapes.SoftBurst.toShape(),
                 color = MaterialTheme.colorScheme.primaryContainer
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -1744,11 +1734,14 @@ private fun SavePresetDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AutoEqSelectionDialog(
+private fun AutoEqBottomSheet(
     viewModel: EqualizerViewModel,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     LaunchedEffect(Unit) {
         viewModel.initAutoEq(context)
         viewModel.updateSearchQuery("")
@@ -1760,276 +1753,240 @@ private fun AutoEqSelectionDialog(
     val activeAutoEqId by viewModel.currentAppliedAutoEqId.collectAsState()
     val listState = rememberLazyListState()
 
-    Dialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = dolbyCanvasColor(),
+        contentColor = MaterialTheme.colorScheme.onSurface
     ) {
-        Card(
+        Column(
             modifier = Modifier
-                .fillMaxWidth(0.93f)
-                .heightIn(min = 380.dp, max = 640.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-            )
+                .fillMaxWidth()
+                .heightIn(min = 380.dp, max = 620.dp)
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Surface(
+                    modifier = Modifier.size(46.dp),
+                    shape = MaterialShapes.SoftBurst.toShape(),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
-                    Surface(
-                        modifier = Modifier.size(46.dp),
-                        shape = MaterialShapes.Cookie9Sided.toShape(),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Headphones,
-                                contentDescription = null,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.dolby_autoeq_title),
-                            style = MaterialTheme.typography.titleLargeEmphasized,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (!isLoading && filteredList.isNotEmpty()) {
-                            Text(
-                                text = stringResource(R.string.dolby_autoeq_results_count, filteredList.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    FilledTonalIconButton(
-                        onClick = onDismiss,
-                        colors = IconButtonDefaults.filledTonalIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            contentColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.dolby_close)
+                            imageVector = Icons.Rounded.Headphones,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
                         )
                     }
                 }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.dolby_autoeq_title),
+                        style = MaterialTheme.typography.titleLargeEmphasized,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!isLoading && filteredList.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.dolby_autoeq_results_count, filteredList.size),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh
-                ) {
-                    TextField(
-                        value = searchQuery,
-                        onValueChange = { viewModel.updateSearchQuery(it) },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.dolby_autoeq_search_hint),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = Icons.Rounded.Search,
-                                contentDescription = stringResource(R.string.dolby_autoeq_search),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.updateSearchQuery("") }) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Clear,
-                                        contentDescription = stringResource(R.string.dolby_autoeq_clear),
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = CircleShape,
+                color = dolbyCardColor()
+            ) {
+                SearchBarDefaults.InputField(
+                    query = searchQuery,
+                    onQueryChange = { viewModel.updateSearchQuery(it) },
+                    onSearch = { focusManager.clearFocus() },
+                    expanded = false,
+                    onExpandedChange = {},
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.dolby_autoeq_search_hint),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = stringResource(R.string.dolby_autoeq_search),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.updateSearchQuery("") }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Clear,
+                                    contentDescription = stringResource(R.string.dolby_autoeq_clear),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            if (searchQuery.isEmpty() && activeAutoEqId.isNotEmpty()) {
+                val activeEntry = filteredList.find { it.id == activeAutoEqId }
+                if (activeEntry != null) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = stringResource(R.string.dolby_autoeq_currently_applied),
+                            style = MaterialTheme.typography.labelMediumEmphasized,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(horizontal = 4.dp)
+                        )
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = MaterialTheme.shapes.large,
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = activeEntry.name,
+                                        style = MaterialTheme.typography.titleSmallEmphasized,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                    Text(
+                                        text = "${activeEntry.source} · ${activeEntry.measurementRig}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                     )
                                 }
+                                Icon(
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = stringResource(R.string.dolby_autoeq_active),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
                             }
-                        },
-                        singleLine = true,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            cursorColor = MaterialTheme.colorScheme.primary
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
                 }
+            }
 
-                if (searchQuery.isEmpty() && activeAutoEqId.isNotEmpty()) {
-                    val activeEntry = filteredList.find { it.id == activeAutoEqId }
-                    if (activeEntry != null) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = stringResource(R.string.dolby_autoeq_currently_applied),
-                                style = MaterialTheme.typography.labelMediumEmphasized,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 4.dp)
-                            )
+            when {
+                isLoading && filteredList.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ExpressiveLoadingState(message = stringResource(R.string.loading))
+                    }
+                }
+                filteredList.isEmpty() -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ExpressiveEmptyState(
+                            icon = Icons.Rounded.SearchOff,
+                            title = stringResource(R.string.dolby_autoeq_no_results)
+                        )
+                    }
+                }
+                else -> {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        contentPadding = PaddingValues(bottom = 4.dp)
+                    ) {
+                        itemsIndexed(filteredList, key = { _, it -> it.id }) { idx, entry ->
+                            val isSelected = entry.id == activeAutoEqId
+                            val itemInteraction = remember { MutableInteractionSource() }
+
                             Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = MaterialTheme.shapes.large,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                onClick = {
+                                    viewModel.applyAutoEqProfileNetwork(context, entry)
+                                    onDismiss()
+                                },
+                                interactionSource = itemInteraction,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .expressivePress(itemInteraction, scaleDown = 0.98f),
+                                shape = groupedItemShape(idx, filteredList.size),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                } else {
+                                    dolbyCardColor()
+                                },
+                                contentColor = if (isSelected) {
+                                    MaterialTheme.colorScheme.onSecondaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = activeEntry.name,
-                                            style = MaterialTheme.typography.titleSmallEmphasized,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                            text = entry.name,
+                                            style = MaterialTheme.typography.bodyLargeEmphasized,
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurface
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = "${activeEntry.source} · ${activeEntry.measurementRig}",
+                                            text = "${entry.source} · ${entry.measurementRig}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                                            color = if (isSelected) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            },
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Icon(
-                                        imageVector = Icons.Rounded.CheckCircle,
-                                        contentDescription = stringResource(R.string.dolby_autoeq_active),
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                }
-                            }
-                        }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    }
-                }
-
-                when {
-                    isLoading && filteredList.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ExpressiveLoadingState(message = stringResource(R.string.loading))
-                        }
-                    }
-                    filteredList.isEmpty() -> {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            ExpressiveEmptyState(
-                                icon = Icons.Rounded.SearchOff,
-                                title = stringResource(R.string.dolby_autoeq_no_results)
-                            )
-                        }
-                    }
-                    else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp),
-                            contentPadding = PaddingValues(bottom = 4.dp)
-                        ) {
-                            itemsIndexed(filteredList, key = { _, it -> it.id }) { idx, entry ->
-                                val isSelected = entry.id == activeAutoEqId
-                                val itemInteraction = remember { MutableInteractionSource() }
-
-                                Surface(
-                                    onClick = {
-                                        viewModel.applyAutoEqProfileNetwork(context, entry)
-                                        onDismiss()
-                                    },
-                                    interactionSource = itemInteraction,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .expressivePress(itemInteraction, scaleDown = 0.98f),
-                                    shape = groupedItemShape(idx, filteredList.size),
-                                    color = if (isSelected) {
-                                        MaterialTheme.colorScheme.secondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.surfaceContainerHigh
-                                    },
-                                    contentColor = if (isSelected) {
-                                        MaterialTheme.colorScheme.onSecondaryContainer
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurface
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = entry.name,
-                                                style = MaterialTheme.typography.bodyLargeEmphasized,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.onSecondaryContainer
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                            Text(
-                                                text = "${entry.source} · ${entry.measurementRig}",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                        if (isSelected) {
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = stringResource(R.string.dolby_autoeq_selected),
-                                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
+                                    if (isSelected) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Icon(
+                                            imageVector = Icons.Rounded.Check,
+                                            contentDescription = stringResource(R.string.dolby_autoeq_selected),
+                                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            modifier = Modifier.size(20.dp)
+                                        )
                                     }
                                 }
                             }
                         }
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End
-                ) {
-                    FilledTonalButton(
-                        onClick = onDismiss,
-                        shape = CircleShape
-                    ) {
-                        Text(
-                            text = stringResource(android.R.string.cancel),
-                            style = MaterialTheme.typography.labelLargeEmphasized
-                        )
                     }
                 }
             }
