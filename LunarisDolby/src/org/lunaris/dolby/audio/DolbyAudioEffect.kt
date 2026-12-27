@@ -10,7 +10,11 @@ import org.lunaris.dolby.DolbyConstants
 import org.lunaris.dolby.DolbyConstants.DsParam
 import java.util.UUID
 
-class DolbyAudioEffect(priority: Int, audioSession: Int) : AudioEffect(
+class DolbyAudioEffect(
+    priority: Int,
+    audioSession: Int,
+    private val profileSelectionIds: IntArray = intArrayOf(),
+) : AudioEffect(
     EFFECT_TYPE_NULL, EFFECT_TYPE_DAP, priority, audioSession
 ) {
 
@@ -24,7 +28,7 @@ class DolbyAudioEffect(priority: Int, audioSession: Int) : AudioEffect(
     var profile: Int
         get() = getIntParam(EFFECT_PARAM_PROFILE)
         set(value) {
-            setIntParam(EFFECT_PARAM_PROFILE, value)
+            setIntParam(EFFECT_PARAM_PROFILE, profileSelectionIds.getOrElse(value) { value })
         }
 
     private fun setIntParam(param: Int, value: Int) {

@@ -43,7 +43,11 @@ class DolbyRepository(private val context: Context) : AutoCloseable {
 
     private fun createDolbyEffect(): DolbyAudioEffect {
         return try {
-            DolbyAudioEffect(EFFECT_PRIORITY, audioSession = 0)
+            DolbyAudioEffect(
+                EFFECT_PRIORITY,
+                audioSession = 0,
+                profileSelectionIds = context.resources.getIntArray(R.array.dolby_profile_selection_ids),
+            )
         } catch (e: Exception) {
             DolbyConstants.dlog(TAG, "Failed to create Dolby effect: ${e.message}")
             throw e
