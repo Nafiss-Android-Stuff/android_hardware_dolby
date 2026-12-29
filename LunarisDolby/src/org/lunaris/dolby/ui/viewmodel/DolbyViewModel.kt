@@ -22,6 +22,8 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = DolbyRepository(application)
 
+    private val levelDispatcher = Dispatchers.IO.limitedParallelism(1)
+
     private val _uiState = MutableStateFlow<DolbyUiState>(DolbyUiState.Loading)
     val uiState: StateFlow<DolbyUiState> = _uiState.asStateFlow()
     val currentProfile: StateFlow<Int> = repository.currentProfile
@@ -151,7 +153,7 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBassLevel(level: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(levelDispatcher) {
             try {
                 val profile = repository.getCurrentProfile()
                 repository.setBassLevel(profile, level)
@@ -167,7 +169,7 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setBassCurve(curve: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(levelDispatcher) {
             try {
                 val profile = repository.getCurrentProfile()
                 repository.setBassCurve(profile, curve)
@@ -179,7 +181,7 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setMidLevel(level: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(levelDispatcher) {
             try {
                 val profile = repository.getCurrentProfile()
                 repository.setMidLevel(profile, level)
@@ -195,7 +197,7 @@ class DolbyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setTrebleLevel(level: Int) {
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(levelDispatcher) {
             try {
                 val profile = repository.getCurrentProfile()
                 repository.setTrebleLevel(profile, level)
